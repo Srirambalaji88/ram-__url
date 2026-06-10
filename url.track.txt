@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>URLSEC — Cyber URL Scanner</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cyan:    #00f5ff;
+      --purple:  #bc00ff;
+      --green:   #00ff9d;
+      --red:     #ff003c;
+      --yellow:  #ffe600;
+      --bg:      #020510;
+      --panel:   rgba(2, 8, 28, 0.92);
+      --border:  rgba(0, 245, 255, 0.18);
+      --dim:     rgba(0, 245, 255, 0.4);
+    }
+
+    /* ── MATRIX RAIN CANVAS ── */
+    #matrix {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      opacity: 0.13;
+    }
+
+    body {
+      font-family: 'Share Tech Mono', monospace;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 40px;
+      position: relative;
+      z-index: 1;
+      overflow-x: hidden;
+    }
+
+    /* Scanlines */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px, transparent 3px,
+        rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.18) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ── HEXAGON GRID BG ── */
+    .hex-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.04;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpath d='M28 66L0 50V18L28 2l28 16v32z' fill='none' stroke='%2300f5ff' stroke-width='1'/%3E%3C/svg%3E");
+      background-size: 56px 100px;
+    }
+
+    /* ── GLOW ORBS ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb1 { width: 400px; height: 400px; top: -100px; left: -100px;  background: rgba(188,0,255,0.12); }
+    .orb2 { width: 350px; height: 350px; bottom: -80px; right: -80px; background: rgba(0,245,255,0.10); }
+    .orb3 { width: 250px; height: 250px; top: 40%;  left: 50%;       background: rgba(0,255,157,0.07); }
+
+    /* ── WRAPPER ── */
+    .wrapper {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 740px;
+    }
+
+    /* ── WINDOW CHROME ── */
+    .win-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0,245,255,0.05);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 12px 12px 0 0;
+      padding: 10px 18px;
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .dr { background:#ff003c; box-shadow: 0 0 6px #ff003c; }
+    .dy { background:#ffe600; box-shadow: 0 0 6px #ffe600; }
+    .dg { background:#00ff9d; box-shadow: 0 0 6px #00ff9d; }
+    .win-title {
+      flex: 1; text-align: center;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.65rem; letter-spacing: 4px;
+      color: var(--dim);
+    }
+
+    /* ── PANEL ── */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 0 0 12px 12px;
+      padding: 40px 44px 44px;
+      backdrop-filter: blur(14px);
+      box-shadow:
+        0 0 0 1px rgba(0,245,255,0.06),
+        0 30px 80px rgba(0,0,0,0.7),
+        inset 0 1px 0 rgba(0,245,255,0.08);
+    }
+
+    /* ── LOGO ── */
+    .logo-wrap { text-align: center; margin-bottom: 32px; }
+
+    .logo {
+      font-family: 'Orbitron', monospace;
+      font-size: 2.6rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--purple) 60%, var(--green) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 18px rgba(0,245,255,0.5));
+      animation: logoGlow 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes logoGlow {
+      from { filter: drop-shadow(0 0 10px rgba(0,245,255,0.4)); }
+      to   { filter: drop-shadow(0 0 28px rgba(188,0,255,0.7)); }
+    }
+
+    .logo-sub {
+      margin-top: 6px;
+      font-size: 0.7rem;
+      letter-spacing: 5px;
+      color: var(--dim);
+      text-transform: uppercase;
+    }
+
+    /* ── DIVIDER ── */
+    .hdiv {
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--cyan), var(--purple), transparent);
+      margin: 0 0 28px;
+      opacity: 0.4;
+    }
+
+    /* ── SCAN STATS ── */
+    .stats-row {
+      display: flex; gap: 12px; margin-bottom: 24px;
+    }
+    .stat-card {
+      flex: 1;
+      background: rgba(0,245,255,0.03);
+      border: 1px solid rgba(0,245,255,0.1);
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-align: center;
+    }
+    .stat-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(0,245,255,0.6);
+    }
+    .stat-label {
+      font-size: 0.62rem;
+      letter-spacing: 2px;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+
+    /* ── INPUT AREA ── */
+    .input-label {
+      font-size: 0.72rem;
+      letter-spacing: 3px;
+      color: var(--dim);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .input-label::before {
+      content: '';
+      display: inline-block;
+      width: 6px; height: 6px;
+      background: var(--cyan);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--cyan);
+      animation: pulse 1.2s infinite;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .url-input {
+      flex: 1;
+      padding: 14px 18px;
+      background: rgba(0,0,0,0.55);
+      border: 1px solid rgba(0,245,255,0.2);
+      border-radius: 8px;
+      color: var(--cyan);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.95rem;
+      outline: none;
+      caret-color: var(--cyan);
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .url-input::placeholder { color: rgba(0,245,255,0.22); }
+    .url-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(0,245,255,0.08), 0 0 20px rgba(0,245,255,0.12);
+    }
+
+    .scan-btn {
+      position: relative;
+      padding: 14px 28px;
+      border: none;
+      border-radius: 8px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      cursor: pointer;
+      overflow: hidden;
+      background: linear-gradient(135deg, #00c8ff, #bc00ff);
+      color: #fff;
+      text-shadow: 0 0 8px rgba(255,255,255,0.5);
+      box-shadow: 0 0 20px rgba(0,200,255,0.3);
+      transition: transform 0.2s, box-shadow 0.2s;
+      white-space: nowrap;
+    }
+    .scan-btn::before {
+      content: '';
+      position: absolute;
+      top: -50%; left: -60%;
+      width: 40%; height: 200%;
+      background: rgba(255,255,255,0.18);
+      transform: skewX(-20deg);
+      transition: left 0.4s;
+    }
+    .scan-btn:hover::before { left: 130%; }
+    .scan-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 30px rgba(0,200,255,0.5), 0 0 60px rgba(188,0,255,0.3);
+    }
+
+    .scan-hint {
+      font-size: 0.68rem;
+      color: rgba(0,245,255,0.25);
+      margin-bottom: 18px;
+      letter-spacing: 1px;
+    }
+
+    /* ── INLINE RESULT PREVIEW ── */
+    .result-preview {
+      display: none;
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 20px;
+      animation: fadeUp 0.4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .result-preview.valid {
+      border: 1px solid var(--green);
+      background: rgba(0,255,157,0.04);
+    }
+    .result-preview.invalid {
+      border: 1px solid var(--red);
+      background: rgba(255,0,60,0.05);
+    }
+
+    /* corner accents */
+    .result-preview::before,
+    .result-preview::after {
+      content: '';
+      position: absolute;
+      width: 14px; height: 14px;
+    }
+    .result-preview::before {
+      top: -1px; left: -1px;
+      border-top: 2px solid; border-left: 2px solid;
+      border-radius: 2px 0 0 0;
+    }
+    .result-preview::after {
+      bottom: -1px; right: -1px;
+      border-bottom: 2px solid; border-right: 2px solid;
+      border-radius: 0 0 2px 0;
+    }
+    .valid::before, .valid::after { border-color: var(--green); }
+    .invalid::before, .invalid::after { border-color: var(--red); }
+
+    .preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .preview-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .led {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .valid .led { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 1.4s infinite; }
+    .invalid .led { background: var(--red);   box-shadow: 0 0 8px var(--red);   animation: pulsered 1.4s infinite; }
+
+    .preview-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+    }
+    .valid  .preview-label { color: var(--green); text-shadow: 0 0 10px rgba(0,255,157,0.5); }
+    .invalid .preview-label { color: var(--red);   text-shadow: 0 0 10px rgba(255,0,60,0.5); }
+
+    .open-result-btn {
+      padding: 8px 18px;
+      background: linear-gradient(135deg, #00ff9d22, #00ff9d11);
+      border: 1px solid var(--green);
+      border-radius: 6px;
+      color: var(--green);
+      font-family: 'Orbitron', monospace;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      box-shadow: 0 0 10px rgba(0,255,157,0.1);
+    }
+    .open-result-btn:hover {
+      background: var(--green);
+      color: #000;
+      box-shadow: 0 0 20px rgba(0,255,157,0.5);
+    }
+
+    .preview-url {
+      font-size: 0.82rem;
+      color: rgba(0,245,255,0.7);
+      word-break: break-all;
+      padding: 8px 12px;
+      background: rgba(0,0,0,0.3);
+      border-radius: 6px;
+      border-left: 3px solid var(--cyan);
+    }
+
+    .invalid-hint {
+      font-size: 0.82rem;
+      color: rgba(255,0,60,0.8);
+      line-height: 1.7;
+    }
+    .invalid-hint small {
+      display: block;
+      color: rgba(255,0,60,0.5);
+      margin-top: 6px;
+      font-size: 0.74rem;
+      line-height: 1.6;
+    }
+
+    /* ── DIVIDER ── */
+    .sdiv {
+      height: 1px;
+      background: linear-gradient(to right, transparent, rgba(0,245,255,0.15), transparent);
+      margin: 22px 0;
+    }
+
+    /* ── HISTORY ── */
+    .hist-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .hist-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 4px;
+      color: var(--dim);
+    }
+    .clear-btn {
+      background: transparent;
+      border: 1px solid rgba(255,0,60,0.3);
+      color: rgba(255,0,60,0.5);
+      padding: 5px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 1px;
+      transition: all 0.2s;
+    }
+    .clear-btn:hover {
+      border-color: var(--red);
+      color: var(--red);
+      box-shadow: 0 0 10px rgba(255,0,60,0.3);
+    }
+
+    .hist-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 200px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .hist-list::-webkit-scrollbar { width: 3px; }
+    .hist-list::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.2); border-radius: 3px; }
+
+    .hist-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(0,245,255,0.08);
+      border-radius: 7px;
+      padding: 9px 13px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .hist-item:hover {
+      border-color: var(--cyan);
+      background: rgba(0,245,255,0.04);
+    }
+    .hist-num {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.6rem;
+      color: rgba(0,245,255,0.3);
+      flex-shrink: 0;
+      width: 20px;
+    }
+    .hist-url {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.8rem;
+      color: rgba(0,245,255,0.75);
+    }
+    .badge {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.55rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      padding: 3px 9px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .badge.v { color: var(--green); border: 1px solid var(--green); background: rgba(0,255,157,0.07); }
+    .badge.i { color: var(--red);   border: 1px solid var(--red);   background: rgba(255,0,60,0.07); }
+
+    /* ── FOOTER ── */
+    .footer {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 0.62rem;
+      letter-spacing: 3px;
+      color: rgba(0,245,255,0.15);
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp {
+      from { opacity:0; transform: translateY(8px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    @keyframes pulse {
+      0%,100% { opacity:1; box-shadow: 0 0 4px var(--green); }
+      50%     { opacity:0.5; box-shadow: 0 0 14px var(--green); }
+    }
+    @keyframes pulsered {
+      0%,100% { opacity:1; box-shadow: 0 0 4px var(--red); }
+      50%     { opacity:0.5; box-shadow: 0 0 14px var(--red); }
+    }
+
+    @media (max-width: 540px) {
+      .panel { padding: 26px 20px 30px; }
+      .logo  { font-size: 1.8rem; }
+      .stats-row { flex-wrap: wrap; }
+      .stat-card { min-width: calc(50% - 6px); }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<div class="hex-bg"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="wrapper">
+
+  <!-- Window Chrome -->
+  <div class="win-bar">
+    <span class="dot dr"></span>
+    <span class="dot dy"></span>
+    <span class="dot dg"></span>
+    <span class="win-title">URLSEC :: CYBER INTELLIGENCE TERMINAL — v3.0</span>
+  </div>
+
+  <div class="panel">
+
+    <!-- Logo -->
+    <div class="logo-wrap">
+      <div class="logo">URL&nbsp;SEC</div>
+      <div class="logo-sub">// advanced url validation engine //</div>
+    </div>
+    <div class="hdiv"></div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-num" id="statTotal">0</div>
+        <div class="stat-label">TOTAL SCANS</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statValid" style="color:var(--green); text-shadow: 0 0 10px rgba(0,255,157,0.6)">0</div>
+        <div class="stat-label">VALID</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statInvalid" style="color:var(--red); text-shadow: 0 0 10px rgba(255,0,60,0.6)">0</div>
+        <div class="stat-label">INVALID</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statRate" style="color:var(--purple); text-shadow: 0 0 10px rgba(188,0,255,0.6)">0%</div>
+        <div class="stat-label">SUCCESS RATE</div>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-label">TARGET URL</div>
+    <div class="input-row">
+      <input
+        class="url-input"
+        id="urlInput"
+        type="text"
+        placeholder="https://target.example.com/path?query=1"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="scan-btn" onclick="runScan()">SCAN</button>
+    </div>
+    <div class="scan-hint">↵ Press ENTER to scan &nbsp;|&nbsp; Results open in new tab</div>
+
+    <!-- Inline Result Preview -->
+    <div class="result-preview" id="resultPreview">
+      <div class="preview-top">
+        <div class="preview-status">
+          <span class="led"></span>
+          <span class="preview-label" id="previewLabel"></span>
+        </div>
+        <a class="open-result-btn" id="openResultBtn" href="#" target="_blank">
+          ⧉ OPEN FULL REPORT
+        </a>
+      </div>
+      <div id="previewBody"></div>
+    </div>
+
+    <!-- History -->
+    <div id="histSection" style="display:none;">
+      <div class="sdiv"></div>
+      <div class="hist-head">
+        <div class="hist-label">// SCAN LOG</div>
+        <button class="clear-btn" onclick="clearAll()">PURGE LOG</button>
+      </div>
+      <div class="hist-list" id="histList"></div>
+    </div>
+
+  </div><!-- /panel -->
+</div><!-- /wrapper -->
+
+<div class="footer">URLSEC CYBER TERMINAL &nbsp;·&nbsp; THREAT INTELLIGENCE ENGINE &nbsp;·&nbsp; 2026</div>
+
+<!-- ═══════════════ SCRIPTS ═══════════════ -->
+<script>
+/* ── Matrix Rain ── */
+(function(){
+  const canvas = document.getElementById('matrix');
+  const ctx    = canvas.getContext('2d');
+  let W, H, cols, drops;
+
+  function init() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    const fs   = 14;
+    cols  = Math.floor(W / fs);
+    drops = Array(cols).fill(1);
+  }
+
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*()!<>/\\|[]{}:;';
+
+  function draw() {
+    ctx.fillStyle = 'rgba(2,5,16,0.05)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#00f5ff';
+    ctx.font = '14px Share Tech Mono, monospace';
+    drops.forEach((y, i) => {
+      const ch = chars[Math.floor(Math.random() * chars.length)];
+      ctx.fillText(ch, i * 14, y * 14);
+      if (y * 14 > H && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    });
+  }
+
+  init();
+  window.addEventListener('resize', init);
+  setInterval(draw, 50);
+})();
+
+/* ── State ── */
+const state = { total: 0, valid: 0, invalid: 0, history: [] };
+
+/* ── Enter key ── */
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') runScan();
+});
+
+/* ── Validate ── */
+function validateURL(url) {
+  try {
+    const p = new URL(url);
+    if (p.protocol !== 'http:' && p.protocol !== 'https:') return false;
+    if (!p.hostname) return false;
+    const re = /^(?!-)(?:[a-zA-Z0-9-]{1,63}\.)+[a-zA-Z]{2,}$|^localhost$/;
+    return re.test(p.hostname);
+  } catch { return false; }
+}
+
+/* ── Main scan ── */
+function runScan() {
+  const raw = document.getElementById('urlInput').value.trim();
+  if (!raw) { flashInput(); return; }
+
+  const ok     = validateURL(raw);
+  let   parsed = null;
+  if (ok) { try { parsed = new URL(raw); } catch {} }
+
+  /* update stats */
+  state.total++;
+  ok ? state.valid++ : state.invalid++;
+  updateStats();
+
+  /* build result data */
+  const data = {
+    url:      raw,
+    valid:    ok,
+    ts:       new Date().toISOString(),
+    protocol: parsed?.protocol?.replace(':','').toUpperCase() ?? '—',
+    hostname: parsed?.hostname ?? '—',
+    port:     parsed?.port     || '(default)',
+    path:     parsed?.pathname || '/',
+    query:    parsed?.search   || '(none)',
+    hash:     parsed?.hash     || '(none)',
+    href:     parsed?.href     ?? '',
+  };
+
+  showPreview(data);
+  addHistory(data);
+}
+
+/* ── Inline preview ── */
+function showPreview(d) {
+  const box     = document.getElementById('resultPreview');
+  const label   = document.getElementById('previewLabel');
+  const body    = document.getElementById('previewBody');
+  const openBtn = document.getElementById('openResultBtn');
+
+  box.className = 'result-preview ' + (d.valid ? 'valid' : 'invalid');
+  box.style.display = 'block';
+
+  label.textContent = d.valid ? 'STATUS: VALID URL DETECTED' : 'STATUS: INVALID URL DETECTED';
+
+  if (d.valid) {
+    body.innerHTML = `<div class="preview-url">&#x25B6; ${esc(d.href)}</div>`;
+    /* Build result page URL using query params */
+    const params = new URLSearchParams({
+      url:      d.url,
+      valid:    '1',
+      protocol: d.protocol,
+      hostname: d.hostname,
+      port:     d.port,
+      path:     d.path,
+      query:    d.query,
+      hash:     d.hash,
+      href:     d.href,
+      ts:       d.ts,
+    });
+    openBtn.href = 'result.html?' + params.toString();
+    openBtn.style.display = 'inline-flex';
+  } else {
+    body.innerHTML = `
+      <div class="invalid-hint">
+        &#x25B6; Target <span style="color:#ff6b6b">"${esc(d.url)}"</span> failed threat analysis.
+        <small>
+          &rsaquo; URL must begin with <strong>https://</strong> or <strong>http://</strong><br>
+          &rsaquo; Must contain a valid domain (e.g. example.com)<br>
+          &rsaquo; No spaces or unsupported characters allowed
+        </small>
+      </div>`;
+    const params = new URLSearchParams({ url: d.url, valid: '0', ts: d.ts });
+    openBtn.href = 'result.html?' + params.toString();
+    openBtn.style.display = 'inline-flex';
+  }
+}
+
+/* ── Stats ── */
+function updateStats() {
+  document.getElementById('statTotal').textContent   = state.total;
+  document.getElementById('statValid').textContent   = state.valid;
+  document.getElementById('statInvalid').textContent = state.invalid;
+  const rate = state.total ? Math.round((state.valid / state.total) * 100) : 0;
+  document.getElementById('statRate').textContent    = rate + '%';
+}
+
+/* ── History ── */
+function addHistory(d) {
+  if (state.history.length > 0 && state.history[0].url === d.url && state.history[0].valid === d.valid) return;
+  state.history.unshift(d);
+  if (state.history.length > 15) state.history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const sec  = document.getElementById('histSection');
+  const list = document.getElementById('histList');
+  if (!state.history.length) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  list.innerHTML = '';
+  state.history.forEach((d, i) => {
+    const div = document.createElement('div');
+    div.className = 'hist-item';
+    div.title = 'Re-scan this URL';
+    div.onclick = () => {
+      document.getElementById('urlInput').value = d.url;
+      runScan();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    div.innerHTML = `
+      <span class="hist-num">${String(i+1).padStart(2,'0')}</span>
+      <span class="hist-url">${esc(d.url)}</span>
+      <span class="badge ${d.valid ? 'v':'i'}">${d.valid ? 'VALID':'INVALID'}</span>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function clearAll() {
+  state.history.length = 0;
+  state.total = state.valid = state.invalid = 0;
+  updateStats();
+  renderHistory();
+  document.getElementById('resultPreview').style.display = 'none';
+}
+
+function flashInput() {
+  const inp = document.getElementById('urlInput');
+  inp.style.borderColor = 'var(--red)';
+  inp.style.boxShadow   = '0 0 14px rgba(255,0,60,0.4)';
+  setTimeout(() => { inp.style.borderColor = ''; inp.style.boxShadow = ''; }, 600);
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
